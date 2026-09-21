@@ -1,0 +1,12 @@
+.env
+config/business.json
+.chrome-profile/
+*.db
+*.db-*
+data/
+backups/
+screenshots/
+traces/
+.next/
+node_modules/
+coverage/

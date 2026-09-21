@@ -1,0 +1,5 @@
+import { NextRequest, NextResponse } from "next/server";
+import { getEnv } from "@/lib/config";
+import { processInbound, verifyMetaSignature } from "@/integrations/instagram/webhook";
+export async function GET(request:NextRequest){const q=request.nextUrl.searchParams;return q.get("hub.verify_token")===getEnv().INSTAGRAM_WEBHOOK_VERIFY_TOKEN?new NextResponse(q.get("hub.challenge")):new NextResponse("Token inválido",{status:403});}
+export async function POST(request:NextRequest){const raw=Buffer.from(await request.arrayBuffer());const secret=getEnv().INSTAGRAM_APP_SECRET;if(!secret||!verifyMetaSignature(raw,request.headers.get("x-hub-signature-256"),secret))return NextResponse.json({erro:"Assinatura inválida"},{status:401});const body=JSON.parse(raw.toString()) as {entry?:Array<{messaging?:Array<{message?:{mid?:string;text?:string};sender?:{id?:string};timestamp?:number}>}>};for(const entry of body.entry??[])for(const item of entry.messaging??[])if(item.message?.mid&&item.sender?.id)processInbound({externalId:item.message.mid,senderId:item.sender.id,text:item.message.text??"",timestamp:item.timestamp});return NextResponse.json({ok:true});}

@@ -1,0 +1,18 @@
+{
+  "ownerName": "{{OWNER_NAME}}",
+  "ownerRole": "{{OWNER_ROLE}}",
+  "companyName": "{{COMPANY_NAME}}",
+  "companyWebsite": "{{COMPANY_WEBSITE}}",
+  "instagramHandle": "{{INSTAGRAM_HANDLE}}",
+  "whatsappLink": "{{WHATSAPP_LINK}}",
+  "oneLinePitch": "{{ONE_LINE_PITCH}}",
+  "howItWorks": ["{{STEP_1}}", "{{STEP_2}}", "{{STEP_3}}"],
+  "verifiedClaims": ["{{VERIFIED_CLAIM}}"],
+  "unverifiedClaims": ["{{UNVERIFIED_CLAIM}}"],
+  "icpSegments": ["{{ICP_SEGMENT}}"],
+  "icpKeywords": ["{{ICP_KEYWORD}}"],
+  "subscriptionCta": "{{SUBSCRIPTION_CTA}}",
+  "geography": "{{GEOGRAPHY}}",
+  "affiliateTopics": ["{{AFFILIATE_TOPIC}}"],
+  "affiliateGroupLink": "{{AFFILIATE_GROUP_LINK}}"
+}
