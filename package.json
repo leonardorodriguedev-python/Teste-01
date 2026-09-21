@@ -1,0 +1,40 @@
+{
+  "name": "instagram-sales-agent",
+  "private": true,
+  "scripts": {
+    "dev": "concurrently -k -n painel,worker 'next dev' 'tsx watch src/worker/index.ts'",
+    "build": "next build",
+    "start": "concurrently -k 'next start' 'tsx src/worker/index.ts'",
+    "lint": "eslint .",
+    "typecheck": "tsc --noEmit",
+    "test": "tsx --test tests/**/*.test.ts",
+    "db:migrate": "tsx src/db/migrate.ts",
+    "backup": "tsx src/db/backup.ts"
+  },
+  "dependencies": {
+    "@tailwindcss/postcss": "4.1.13",
+    "@playwright/test": "1.55.0",
+    "better-sqlite3": "12.2.0",
+    "concurrently": "9.2.1",
+    "drizzle-orm": "0.44.5",
+    "next": "15.5.2",
+    "openai": "5.19.1",
+    "react": "19.1.1",
+    "react-dom": "19.1.1",
+    "server-only": "0.0.1",
+    "tailwindcss": "4.1.13",
+    "zod": "4.1.5"
+  },
+  "devDependencies": {
+    "@eslint/eslintrc": "3.3.1",
+    "@types/better-sqlite3": "7.6.13",
+    "@types/node": "24.3.1",
+    "@types/react": "19.1.12",
+    "@types/react-dom": "19.1.9",
+    "eslint": "9.35.0",
+    "eslint-config-next": "15.5.2",
+    "tsx": "4.20.5",
+    "typescript": "5.9.2"
+  },
+  "packageManager": "pnpm@10.28.1"
+}

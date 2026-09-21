@@ -1,0 +1,23 @@
+import { chromium, type Page } from "@playwright/test";
+import { mkdirSync } from "node:fs";
+import { db } from "@/db/client";
+import { getEnv } from "@/lib/config";
+let lock: Promise<void> = Promise.resolve();
+export type BrowserConnector = typeof chromium.connectOverCDP;
+export async function sendInitialContact(leadId:number, username:string, message:string, variant:string, connect:BrowserConnector=chromium.connectOverCDP, dryRun=false):Promise<void>{
+  const task=lock.then(()=>perform(leadId,username,message,variant,connect,dryRun)); lock=task.catch(()=>undefined); return task;
+}
+async function perform(leadId:number,username:string,message:string,variant:string,connect:BrowserConnector,dryRun:boolean):Promise<void>{
+  const lead=db().prepare("SELECT channel_state,do_not_contact FROM leads WHERE id=?").get(leadId) as {channel_state:string,do_not_contact:number}|undefined;
+  if(!lead||lead.do_not_contact||lead.channel_state!=="browser_contact_pending") throw new Error("Lead is not eligible for browser contact");
+  const env=getEnv(); enforceSendingLimits(env.MAX_DMS_PER_DAY,env.OPERATING_HOURS,env.OPERATING_TIMEZONE,env.MIN_SECONDS_BETWEEN_DMS);
+  let page:Page|undefined; const diagnostics={console:[] as string[],network:[] as string[]};
+  try { const browser=await connect(env.CHROME_CDP_URL); const context=browser.contexts()[0]; if(!context) throw new Error("No logged-in Chrome context"); page=await context.newPage(); page.on("console",m=>{if(m.type()==="error")diagnostics.console.push(m.text())});page.on("requestfailed",r=>diagnostics.network.push(`${r.method()} ${r.url()}`));
+    await page.goto(`https://www.instagram.com/${encodeURIComponent(username)}/`); if(new URL(page.url()).hostname!=="www.instagram.com") throw new Error("Navigation left Instagram");
+    if(dryRun){db().prepare("INSERT INTO events(lead_id,type,data_json,created_at) VALUES(?,'browser_dry_run',?,?)").run(leadId,JSON.stringify({username,variant}),new Date().toISOString());return;}
+    await page.getByRole("button",{name:/mensagem|message/i}).click(); const input=page.getByRole("textbox"); await input.pressSequentially(message,{delay:45}); await page.waitForTimeout(600); await input.press("Enter");
+    const now=new Date().toISOString(); db().transaction(()=>{db().prepare("INSERT INTO messages(lead_id,direction,channel,body,variant,idempotency_key,status,created_at) VALUES(?,'outbound','browser',?,?,?,'sent',?)").run(leadId,message,variant,`initial:${leadId}`,now);db().prepare("UPDATE leads SET pipeline_state='contacted',channel_state='waiting_inbound_reply',updated_at=? WHERE id=?").run(now,leadId);})();
+  } catch(error){ mkdirSync("screenshots",{recursive:true}); if(page) await page.screenshot({path:`screenshots/job-${leadId}.png`,fullPage:true}).catch(()=>undefined); const accessibility=page?await page.locator("body").ariaSnapshot().catch(()=>undefined):undefined; db().prepare("INSERT INTO events(lead_id,type,data_json,created_at) VALUES(?,'browser_unavailable',?,?)").run(leadId,JSON.stringify({message:error instanceof Error?error.message:String(error),url:page?.url(),accessibility,...diagnostics}),new Date().toISOString()); db().prepare("INSERT OR REPLACE INTO settings(key,value,updated_at) VALUES('paused','browser_unavailable',?)").run(new Date().toISOString()); throw error;
+  } finally { await page?.close().catch(()=>undefined); }
+}
+function enforceSendingLimits(max:number,hours:string,timeZone:string,minSeconds:number):void{const parts=new Intl.DateTimeFormat("en-GB",{timeZone,hour:"2-digit",minute:"2-digit",hour12:false}).format(new Date());const [nowHour,nowMinute]=parts.split(":").map(Number),[start,end]=hours.split("-").map(v=>{const [h,m]=v.split(":").map(Number);return h*60+m});const now=nowHour*60+nowMinute;if(now<start||now>end)throw new Error("Outside operating hours");const today=new Date().toISOString().slice(0,10);const count=(db().prepare("SELECT count(*) count FROM messages WHERE channel='browser' AND created_at>=?").get(`${today}T00:00:00.000Z`) as {count:number}).count;const first=db().prepare("SELECT created_at FROM messages WHERE channel='browser' ORDER BY id LIMIT 1").get() as {created_at:string}|undefined;const week=first?Math.max(1,Math.floor((Date.now()-Date.parse(first.created_at))/604800000)+1):1;if(count>=Math.min(max,week*5))throw new Error("Daily warmup limit reached");const last=db().prepare("SELECT created_at FROM messages WHERE channel='browser' ORDER BY id DESC LIMIT 1").get() as {created_at:string}|undefined;if(last&&Date.now()-Date.parse(last.created_at)<minSeconds*1000)throw new Error("Minimum DM interval not reached");}
